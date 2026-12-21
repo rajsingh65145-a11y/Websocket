@@ -1,0 +1,109 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat</title>
+</head>
+<body>
+
+    <h2>WebSocket Chat</h2>
+
+    <p>Your ID: <span id="myId">Connecting...</span></p>
+
+    <input type="text" id="targetId" placeholder="Enter target user ID">
+
+    <br><br>
+
+    <input type="text" id="messageInput" placeholder="Enter message">
+
+    <button id="privateBtn">Private Message</button>
+    <button id="broadcastBtn">Broadcast</button>
+
+    <h3>Messages</h3>
+    <div id="messages"></div>
+
+    <script>
+
+        const socket = new WebSocket("ws://localhost:8080");
+
+        const input = document.getElementById("messageInput");
+        const targetInput = document.getElementById("targetId");
+        const privateBtn = document.getElementById("privateBtn");
+        const broadcastBtn = document.getElementById("broadcastBtn");
+        const messages = document.getElementById("messages");
+        const myId = document.getElementById("myId");
+
+        // Connection established
+        socket.addEventListener("open", () => {
+            console.log("Connected to server!");
+        });
+
+        // Receive messages
+        socket.addEventListener("message", (event) => {
+
+            const data = JSON.parse(event.data);
+
+            // Receive assigned user ID
+            if (data.type === "connected") {
+                myId.textContent = data.userId;
+            }
+
+            // Display received message
+            else {
+                const p = document.createElement("p");
+
+                p.textContent = `${data.senderId}: ${data.text}`;
+
+                messages.appendChild(p);
+            }
+
+        });
+
+        // Send private message
+        privateBtn.addEventListener("click", () => {
+
+            const targetId = targetInput.value.trim();
+            const text = input.value.trim();
+
+            if (targetId && text && socket.readyState === WebSocket.OPEN) {
+
+                socket.send(JSON.stringify({
+                    type: "private",
+                    targetId: targetId,
+                    text: text
+                }));
+
+                input.value = "";
+            }
+
+        });
+
+        // Send broadcast message
+        broadcastBtn.addEventListener("click", () => {
+
+            const text = input.value.trim();
+
+            if (text && socket.readyState === WebSocket.OPEN) {
+
+                socket.send(JSON.stringify({
+                    type: "broadcast",
+                    text: text
+                }));
+
+                input.value = "";
+            }
+
+        });
+
+        // Connection closed
+        socket.addEventListener("close", () => {
+            console.log("Disconnected from server!");
+        });
+
+    </script>
+
+</body>
+</html>
+```
