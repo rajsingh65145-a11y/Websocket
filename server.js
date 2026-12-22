@@ -21,6 +21,9 @@ wss.on("connection", (socket) => {
         type: "connected",
         userId: userId
     }));
+socket.on("error", (error) => {
+    console.log("Socket error:", error.message);
+});
 
     // Receive messages
     socket.on("message", (data) => {

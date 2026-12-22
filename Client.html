@@ -102,6 +102,15 @@
             console.log("Disconnected from server!");
         });
 
+        socket.addEventListener("error", (error) => {
+    console.log("WebSocket Error:", error);
+});
+
+socket.addEventListener("close", (event) => {
+    console.log("Connection closed!");
+    console.log("Close code:", event.code);
+    console.log("Reason:", event.reason);
+});
     </script>
 
 </body>
