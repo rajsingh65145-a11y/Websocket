@@ -11,6 +11,7 @@
     <h2>WebSocket Chat</h2>
 
     <p>Your ID: <span id="myId">Connecting...</span></p>
+    <p>Status: <span id="status">Connecting...</span></p>
 
     <input type="text" id="targetId" placeholder="Enter target user ID">
 
@@ -26,7 +27,12 @@
 
     <script>
 
-        const socket = new WebSocket("ws://localhost:8080");
+        let socket;
+
+        // Initial retry delay: 1 second
+        let retryDelay = 1000;
+
+        const MAX_RETRY_DELAY = 30000;
 
         const input = document.getElementById("messageInput");
         const targetInput = document.getElementById("targetId");
@@ -34,32 +40,87 @@
         const broadcastBtn = document.getElementById("broadcastBtn");
         const messages = document.getElementById("messages");
         const myId = document.getElementById("myId");
+        const status = document.getElementById("status");
 
-        // Connection established
-        socket.addEventListener("open", () => {
-            console.log("Connected to server!");
-        });
 
-        // Receive messages
-        socket.addEventListener("message", (event) => {
+        // Create WebSocket connection
+        function connect() {
 
-            const data = JSON.parse(event.data);
+            socket = new WebSocket("ws://localhost:8080");
 
-            // Receive assigned user ID
-            if (data.type === "connected") {
-                myId.textContent = data.userId;
-            }
+            // Connection established
+            socket.addEventListener("open", () => {
 
-            // Display received message
-            else {
-                const p = document.createElement("p");
+                console.log("Connected to server!");
 
-                p.textContent = `${data.senderId}: ${data.text}`;
+                status.textContent = "Connected";
 
-                messages.appendChild(p);
-            }
+                // Reset retry delay after successful connection
+                retryDelay = 1000;
 
-        });
+            });
+
+
+            // Receive messages
+            socket.addEventListener("message", (event) => {
+
+                const data = JSON.parse(event.data);
+
+                if (data.type === "connected") {
+
+                    myId.textContent = data.userId;
+
+                } else {
+
+                    const p = document.createElement("p");
+
+                    p.textContent = `${data.senderId}: ${data.text}`;
+
+                    messages.appendChild(p);
+
+                }
+
+            });
+
+
+            // Connection closed
+            socket.addEventListener("close", (event) => {
+
+                console.log("Connection closed!");
+
+                console.log("Close code:", event.code);
+                console.log("Reason:", event.reason);
+
+                status.textContent = "Disconnected. Reconnecting...";
+
+                // Wait before reconnecting
+                setTimeout(() => {
+
+                    console.log("Reconnecting...");
+
+                    connect();
+
+                }, retryDelay);
+
+                // Double retry delay, maximum 30 seconds
+                retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY);
+
+            });
+
+
+            // Error handling
+            socket.addEventListener("error", (error) => {
+
+                console.log("WebSocket Error:", error);
+
+            });
+
+        }
+
+
+        // Start initial connection
+        connect();
+
 
         // Send private message
         privateBtn.addEventListener("click", () => {
@@ -67,7 +128,11 @@
             const targetId = targetInput.value.trim();
             const text = input.value.trim();
 
-            if (targetId && text && socket.readyState === WebSocket.OPEN) {
+            if (
+                targetId &&
+                text &&
+                socket.readyState === WebSocket.OPEN
+            ) {
 
                 socket.send(JSON.stringify({
                     type: "private",
@@ -76,16 +141,21 @@
                 }));
 
                 input.value = "";
+
             }
 
         });
+
 
         // Send broadcast message
         broadcastBtn.addEventListener("click", () => {
 
             const text = input.value.trim();
 
-            if (text && socket.readyState === WebSocket.OPEN) {
+            if (
+                text &&
+                socket.readyState === WebSocket.OPEN
+            ) {
 
                 socket.send(JSON.stringify({
                     type: "broadcast",
@@ -93,24 +163,11 @@
                 }));
 
                 input.value = "";
+
             }
 
         });
 
-        // Connection closed
-        socket.addEventListener("close", () => {
-            console.log("Disconnected from server!");
-        });
-
-        socket.addEventListener("error", (error) => {
-    console.log("WebSocket Error:", error);
-});
-
-socket.addEventListener("close", (event) => {
-    console.log("Connection closed!");
-    console.log("Close code:", event.code);
-    console.log("Reason:", event.reason);
-});
     </script>
 
 </body>
